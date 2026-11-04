@@ -1,12 +1,3 @@
----
-name: "☕ JUG Speaker Proposal"
-about: Submit your talk idea for our next Java User Group meetup!
-title: "[Talk]"
-labels: "\U0001F4E5 Inbox (Submissions)"
-assignees: ''
-
----
-
 name: "☕ JUG Speaker Proposal"
 description: Submit your talk idea for our next Java User Group meetup!
 title: "[Talk] "
