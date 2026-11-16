@@ -1,0 +1,80 @@
+name: CFP - sync 👍 votes to project
+
+on:
+  schedule:
+    - cron: "0 0 * * *"   
+  workflow_dispatch:         # lets you run it manually from the Actions tab
+
+jobs:
+  votes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
+        with:
+          # Needs a token with the "project" scope (same PROJECT_TOKEN secret as the other workflow)
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+          script: |
+            const org = context.repo.owner;
+            const number = Number(process.env.PROJECT_NUMBER);
+
+            const query = `
+              query($org: String!, $n: Int!, $cursor: String) {
+                organization(login: $org) {
+                  projectV2(number: $n) {
+                    id
+                    field(name: "Votes") {
+                      ... on ProjectV2Field { id }
+                    }
+                    items(first: 100, after: $cursor) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        id
+                        content {
+                          ... on Issue { reactions(content: THUMBS_UP) { totalCount } }
+                        }
+                        fieldValueByName(name: "Votes") {
+                          ... on ProjectV2ItemFieldNumberValue { number }
+                        }
+                      }
+                    }
+                  }
+                }
+              }`;
+
+            let cursor = null;
+            let projectId, fieldId;
+            const items = [];
+            do {
+              const res = await github.graphql(query, { org, n: number, cursor });
+              const project = res.organization.projectV2;
+              projectId = project.id;
+              fieldId = project.field && project.field.id;
+              items.push(...project.items.nodes);
+              cursor = project.items.pageInfo.hasNextPage ? project.items.pageInfo.endCursor : null;
+            } while (cursor);
+
+            if (!fieldId) {
+              core.setFailed('Number field "Votes" not found in the project. Create it first.');
+              return;
+            }
+
+            let updated = 0;
+            for (const item of items) {
+              // Skip draft items / PRs without reactions data
+              if (!item.content || !item.content.reactions) continue;
+              const votes = item.content.reactions.totalCount;
+              const current = item.fieldValueByName ? item.fieldValueByName.number : null;
+              if (current === votes) continue;
+
+              await github.graphql(`
+                mutation($project: ID!, $item: ID!, $field: ID!, $value: Float!) {
+                  updateProjectV2ItemFieldValue(input: {
+                    projectId: $project, itemId: $item, fieldId: $field,
+                    value: { number: $value }
+                  }) { projectV2Item { id } }
+                }`, { project: projectId, item: item.id, field: fieldId, value: votes });
+              updated++;
+            }
+            core.info(`Checked ${items.length} items, updated ${updated}.`);
