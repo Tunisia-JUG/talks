@@ -54,6 +54,9 @@ jobs:
               items.push(...project.items.nodes);
               cursor = project.items.pageInfo.hasNextPage ? project.items.pageInfo.endCursor : null;
             } while (cursor);
+            
+            core.info(`Project id: ${projectId}`);
+            core.info(`Items found: ${items.length}, number used: ${number}`);
 
             if (!fieldId) {
               core.setFailed('Number field "Votes" not found in the project. Create it first.');
