@@ -1,7 +1,7 @@
 name: "☕ JUG Speaker Proposal"
 description: Submit your talk idea for our next Java User Group meetup!
 title: "[Talk] "
-labels: ["📥 Inbox (Submissions)"]
+labels: ["📥 Inbox (Submissions)","cfp"]
 body:
   - type: markdown
     attributes:
